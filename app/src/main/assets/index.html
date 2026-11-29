@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auto Shortcut Maker</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #f5f6f8;
+      color: #18181b;
+    }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    button {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 10px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #e4e4e7;
+      color: #18181b;
+    }
+    input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #d4d4d8;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+    .card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #fff;
+      padding: 10px 12px;
+      border-radius: 12px;
+      margin-bottom: 8px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+    .app-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .app-info img {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      object-fit: contain;
+    }
+    .label {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pkg {
+      font-size: 12px;
+      color: #71717a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button onclick="pickIcons()">Загрузить иконки</button>
+    <button class="secondary" onclick="refreshAll()">Обновить список</button>
+  </div>
+
+  <input id="search" type="text" placeholder="Поиск по названию или пакету..." oninput="renderApps()" />
+  <div id="appsList"></div>
+
+  <input id="filePicker" type="file" accept="image/*" multiple style="display:none" onchange="onFilesPicked(event)" />
+
+  <script>
+    let apps = [];
+
+    function pickIcons() {
+      document.getElementById("filePicker").click();
+    }
+
+    function onFilesPicked(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length || !window.AndroidBridge) return;
+      refreshAll();
+    }
+
+    function refreshAll() {
+      if (!window.AndroidBridge) return;
+      apps = JSON.parse(AndroidBridge.getAppsJson() || "[]");
+      renderApps();
+    }
+
+    function renderApps() {
+      const q = (document.getElementById("search").value || "").toLowerCase().trim();
+      const container = document.getElementById("appsList");
+      container.innerHTML = "";
+
+      const filtered = apps.filter(a =>
+        a.label.toLowerCase().includes(q) || a.packageName.toLowerCase().includes(q)
+      );
+
+      for (const app of filtered) {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const info = document.createElement("div");
+        info.className = "app-info";
+
+        const img = document.createElement("img");
+        img.src = "data:image/png;base64," + app.iconBase64;
+        img.alt = app.label;
+
+        const textWrap = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "label";
+        title.textContent = app.label;
+
+        const pkg = document.createElement("div");
+        pkg.className = "pkg";
+        pkg.textContent = app.matchedIconName
+          ? `${app.packageName} • иконка: ${app.matchedIconName}`
+          : app.packageName;
+
+        textWrap.appendChild(title);
+        textWrap.appendChild(pkg);
+        info.appendChild(img);
+        info.appendChild(textWrap);
+
+        const btn = document.createElement("button");
+        btn.textContent = "Ярлык";
+        btn.onclick = () => {
+          AndroidBridge.pinShortcut(app.packageName, app.label);
+        };
+
+        card.appendChild(info);
+        card.appendChild(btn);
+        container.appendChild(card);
+      }
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>
